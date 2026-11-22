@@ -45,7 +45,7 @@ def capture(chrome_path: str, url: str, out_path: Path, width: int, height: int,
     print(f"Captured {out_path.relative_to(project_root)} ({width}x{height})")
 
 
-def render_all(project_root_str: str):
+def render_all(project_root_str: str, only_screens=None):
     project_root = Path(project_root_str).resolve()
     os.chdir(project_root)
 
@@ -56,6 +56,7 @@ def render_all(project_root_str: str):
 
     extracted_root = project_root / "store-assets" / "extracted"
     chrome_path = find_chrome()
+    only_set = set(only_screens) if only_screens else None
 
     class QuietHandler(http.server.SimpleHTTPRequestHandler):
         def log_message(self, format, *args):
@@ -84,17 +85,18 @@ def render_all(project_root_str: str):
         lang_dir = extracted_root / lang_code
 
         # 1. Feature Graphic (1024x500)
-        first_ss = f"/store-assets/screenshots/phone/phone_{lang_code}_{first_num}_{first_suffix}.png"
-        fg_params = urllib.parse.urlencode({
-            "title": lang["title"],
-            "subtitle": lang.get("featureSubtitle", lang.get("shortDescription", "")),
-            "lang": lang_code,
-            "icon": icon_url,
-            "img": first_ss,
-            "config": rel_config,
-        })
-        fg_url = f"{base_url}/tools/marketing-tools/dashboard/templates/google_play_feature_graphic.html?{fg_params}"
-        capture(chrome_path, fg_url, lang_dir / f"feature_graphic_{lang_code}.png", 1024, 500, project_root)
+        if only_set is None:
+            first_ss = f"/store-assets/screenshots/phone/phone_{lang_code}_{first_num}_{first_suffix}.png"
+            fg_params = urllib.parse.urlencode({
+                "title": lang["title"],
+                "subtitle": lang.get("featureSubtitle", lang.get("shortDescription", "")),
+                "lang": lang_code,
+                "icon": icon_url,
+                "img": first_ss,
+                "config": rel_config,
+            })
+            fg_url = f"{base_url}/tools/marketing-tools/dashboard/templates/google_play_feature_graphic.html?{fg_params}"
+            capture(chrome_path, fg_url, lang_dir / f"feature_graphic_{lang_code}.png", 1024, 500, project_root)
 
         # 2. Device Screenshots
         for dev in devices:
@@ -103,14 +105,21 @@ def render_all(project_root_str: str):
                 num = f"{idx:02d}"
                 if num not in suffixes:
                     continue
+                if only_set is not None and num not in only_set:
+                    continue
                 suffix = suffixes[num]
                 img_path = f"/store-assets/screenshots/{dev_id}/{dev_id}_{lang_code}_{num}_{suffix}.png"
-                ss_params = urllib.parse.urlencode({
+                ss_query = {
                     "title": headline,
                     "img": img_path,
                     "mode": dev["mode"],
                     "config": rel_config,
-                })
+                    "num": num,
+                }
+                scenario_gradient = config.get("scenarios", {}).get(num, {}).get("gradient")
+                if scenario_gradient:
+                    ss_query["bg"] = scenario_gradient
+                ss_params = urllib.parse.urlencode(ss_query)
                 ss_url = f"{base_url}/tools/marketing-tools/dashboard/templates/marketing_template.html?{ss_params}"
                 out_file = lang_dir / dev_id / f"{dev_id}_{lang_code}_{num}.png"
                 capture(chrome_path, ss_url, out_file, dev["w"], dev["h"], project_root)
@@ -122,5 +131,7 @@ def render_all(project_root_str: str):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", default=".", help="Project root directory")
+    parser.add_argument("--screens", help="Comma-separated screen numbers to render (e.g. 02 or 01,02). Default renders all.")
     args = parser.parse_args()
-    render_all(args.root)
+    only_screens = [s.strip().zfill(2) for s in args.screens.split(",") if s.strip()] if args.screens else None
+    render_all(args.root, only_screens=only_screens)

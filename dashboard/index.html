@@ -302,10 +302,12 @@
                         if (isLandscape) appEl.classList.add('landscape-mode');
                         
                         // Theme injection
-                        if (config.theme.screenshotGradient) {
-                            doc.documentElement.style.setProperty('--bg-gradient', config.theme.screenshotGradient);
+                        const scenarioGradient = config.scenarios && config.scenarios[imgNum] && config.scenarios[imgNum].gradient;
+                        const bgGradient = scenarioGradient || (config.theme && config.theme.screenshotGradient);
+                        if (bgGradient) {
+                            doc.documentElement.style.setProperty('--bg-gradient', bgGradient);
                         }
-                        if (config.theme.frameBorderColor) {
+                        if (config.theme && config.theme.frameBorderColor) {
                             doc.documentElement.style.setProperty('--frame-border-color', config.theme.frameBorderColor);
                         }
 

@@ -116,7 +116,7 @@ def render_all(project_root_str: str, only_screens=None):
                     "config": rel_config,
                     "num": num,
                 }
-                scenario_gradient = config.get("scenarios", {}).get(num, {}).get("gradient")
+                scenario_gradient = lang.get("screenGradients", {}).get(num) or config.get("scenarios", {}).get(num, {}).get("gradient")
                 if scenario_gradient:
                     ss_query["bg"] = scenario_gradient
                 ss_params = urllib.parse.urlencode(ss_query)

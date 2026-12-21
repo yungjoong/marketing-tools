@@ -2,6 +2,7 @@ import argparse
 import http.server
 import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -17,9 +18,14 @@ if sys.platform == "win32":
 CHROME_CANDIDATES = [
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
     r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe",  # WSL: Windows fonts
+    "/mnt/c/Program Files (x86)/Google/Chrome/Application/chrome.exe",
     "/usr/bin/google-chrome",
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 ]
+
+
+WSL_PROFILE = None
 
 
 def find_chrome() -> str:
@@ -27,6 +33,16 @@ def find_chrome() -> str:
         if os.path.exists(c):
             return c
     return "chrome"
+
+
+def wsl_path(flag: str, path: str) -> str:
+    return subprocess.check_output(["wslpath", flag, path], text=True).strip()
+
+
+def wsl_profile_dir() -> str:
+    """Windows Chrome cannot keep its profile on the WSL disk."""
+    temp = subprocess.check_output(["cmd.exe", "/c", "echo %TEMP%"], text=True, cwd="/mnt/c", stderr=subprocess.DEVNULL)
+    return temp.strip() + f"\\marketing-tools-{os.getpid()}"
 
 
 def is_landscape(png: Path) -> bool:
@@ -39,6 +55,9 @@ def is_landscape(png: Path) -> bool:
 
 def capture(chrome_path: str, url: str, out_path: Path, width: int, height: int, project_root: Path):
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.unlink(missing_ok=True)
+    wsl = chrome_path.startswith("/mnt/")
+    target = wsl_path("-w", str(out_path.parent)) + "\\" + out_path.name if wsl else str(out_path)
     cmd = [
         chrome_path,
         "--headless=new",
@@ -46,15 +65,23 @@ def capture(chrome_path: str, url: str, out_path: Path, width: int, height: int,
         "--hide-scrollbars",
         "--force-device-scale-factor=1",
         f"--window-size={width},{height}",
-        "--virtual-time-budget=3000",
-        f"--screenshot={out_path}",
-        url,
+        "--virtual-time-budget=5000",
+        f"--screenshot={target}",
     ]
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if wsl:
+        cmd.append(f"--user-data-dir={WSL_PROFILE}")
+    # Chrome can exit without saving on its first start.
+    for _ in range(3):
+        subprocess.run(cmd + [url], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd="/mnt/c" if wsl else None)
+        if out_path.exists():
+            break
+    else:
+        raise RuntimeError(f"Chrome did not save {out_path}")
     print(f"Captured {out_path.relative_to(project_root)} ({width}x{height})")
 
 
-def render_all(project_root_str: str, only_screens=None):
+def render_all(project_root_str: str, only_screens=None, only_langs=None):
+    global WSL_PROFILE
     project_root = Path(project_root_str).resolve()
     os.chdir(project_root)
 
@@ -65,6 +92,8 @@ def render_all(project_root_str: str, only_screens=None):
 
     extracted_root = project_root / "store-assets" / "extracted"
     chrome_path = find_chrome()
+    if chrome_path.startswith("/mnt/"):
+        WSL_PROFILE = wsl_profile_dir()
     only_set = set(only_screens) if only_screens else None
 
     class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -91,6 +120,8 @@ def render_all(project_root_str: str, only_screens=None):
 
     for lang in config["languages"]:
         lang_code = lang["code"]
+        if not lang.get("screens") or (only_langs and lang_code not in only_langs):
+            continue
         lang_dir = extracted_root / lang_code
 
         # 1. Feature Graphic (1024x500)
@@ -138,6 +169,8 @@ def render_all(project_root_str: str, only_screens=None):
                 capture(chrome_path, ss_url, out_file, w, h, project_root)
 
     server.shutdown()
+    if WSL_PROFILE:
+        shutil.rmtree(wsl_path("-u", WSL_PROFILE), ignore_errors=True)
     print("\nAll marketing assets rendered to store-assets/extracted/")
 
 
@@ -145,6 +178,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", default=".", help="Project root directory")
     parser.add_argument("--screens", help="Comma-separated screen numbers to render (e.g. 02 or 01,02). Default renders all.")
+    parser.add_argument("--langs", help="Comma-separated language codes to render (e.g. ko-KR,ja-JP). Default renders all.")
     args = parser.parse_args()
     only_screens = [s.strip().zfill(2) for s in args.screens.split(",") if s.strip()] if args.screens else None
-    render_all(args.root, only_screens=only_screens)
+    only_langs = args.langs.split(",") if args.langs else None
+    render_all(args.root, only_screens=only_screens, only_langs=only_langs)

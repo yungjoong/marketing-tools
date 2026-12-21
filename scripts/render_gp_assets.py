@@ -2,6 +2,7 @@ import argparse
 import http.server
 import json
 import os
+import struct
 import subprocess
 import sys
 import threading
@@ -26,6 +27,14 @@ def find_chrome() -> str:
         if os.path.exists(c):
             return c
     return "chrome"
+
+
+def is_landscape(png: Path) -> bool:
+    if not png.exists():
+        return False
+    with png.open("rb") as f:
+        width, height = struct.unpack(">II", f.read(24)[16:])
+    return width > height
 
 
 def capture(chrome_path: str, url: str, out_path: Path, width: int, height: int, project_root: Path):
@@ -122,7 +131,10 @@ def render_all(project_root_str: str, only_screens=None):
                 ss_params = urllib.parse.urlencode(ss_query)
                 ss_url = f"{base_url}/tools/marketing-tools/dashboard/templates/marketing_template.html?{ss_params}"
                 out_file = lang_dir / dev_id / f"{dev_id}_{lang_code}_{num}.png"
-                capture(chrome_path, ss_url, out_file, dev["w"], dev["h"], project_root)
+                w, h = dev["w"], dev["h"]
+                if is_landscape(project_root / img_path.lstrip("/")):
+                    w, h = h, w
+                capture(chrome_path, ss_url, out_file, w, h, project_root)
 
     server.shutdown()
     print("\nAll marketing assets rendered to store-assets/extracted/")

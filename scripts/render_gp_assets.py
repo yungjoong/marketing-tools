@@ -124,6 +124,7 @@ def render_all(project_root_str: str, only_screens=None):
                     "mode": dev["mode"],
                     "config": rel_config,
                     "num": num,
+                    "lang": lang_code,
                 }
                 scenario_gradient = lang.get("screenGradients", {}).get(num) or config.get("scenarios", {}).get(num, {}).get("gradient")
                 if scenario_gradient:

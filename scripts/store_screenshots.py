@@ -300,7 +300,9 @@ def main():
             shutil.rmtree(extracted / lang / device, ignore_errors=True)
     render_gp_assets.render_all(str(root), only_langs=langs, only_devices=devices)
     print('Copying into android/fastlane/metadata', flush=True)
-    organize_gp_assets.organize_assets(str(extracted), str(root))
+    # Only this run's languages: store-assets/extracted can hold old folders (e.g. "ko").
+    for lang in langs:
+        organize_gp_assets.organize_assets(str(extracted / lang), str(root))
     shutil.rmtree(work, ignore_errors=True)
 
 

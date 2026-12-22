@@ -24,8 +24,14 @@ used for the build and removed afterwards.
 Optional settings in assets-config.json:
     "capture": {
         "test": "integration_test/screenshot_test.dart",
-        "parallel": true     # false: one emulator at a time
+        "parallel": true,    # false: one emulator at a time
+        "command": "tools/capture_screenshots.sh"
+                             # non-Flutter apps: run this instead of step 1-2, with
+                             # the devices and languages as two comma lists
     }
+Per language in "languages":
+    "screensFrom": "es-ES"   # reuse another language's shots; not captured
+    "featureTitle": "..."    # title for the feature graphic, default "title"
 """
 
 import argparse
@@ -289,9 +295,22 @@ def main():
         os.environ['PATH'] += os.pathsep + windows
 
     work = Path(tempfile.mkdtemp(prefix='store_screenshots_'))
-    if not args.skip_capture:
-        setup_environment()
-        capture(root, config, devices, langs, work)
+    sources = {l['code']: l.get('screensFrom', l['code']) for l in config['languages']}
+    captured = [l for l in langs if sources.get(l, l) == l]
+    command = config.get('capture', {}).get('command')
+    if not args.skip_capture and captured:
+        if command:
+            subprocess.run([str(root / command), ','.join(devices), ','.join(captured)], cwd=root, check=True)
+        else:
+            setup_environment()
+            capture(root, config, devices, captured, work)
+
+    shots = root / 'store-assets' / 'screenshots'
+    missing = sorted({f'{d} {sources.get(l, l)}' for d in devices for l in langs
+                      for num, suffix in config['assets']['suffixes'].items()
+                      if not (shots / d / f'{d}_{sources.get(l, l)}_{num}_{suffix}.png').exists()})
+    if missing:
+        fail('no shots for: ' + ', '.join(missing))
 
     print('Framing', flush=True)
     extracted = root / 'store-assets' / 'extracted'

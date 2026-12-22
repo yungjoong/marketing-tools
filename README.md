@@ -87,6 +87,8 @@ python3 tools/marketing-tools/scripts/store_screenshots.py --skip-capture   # �
 - `android/app/google-services.json`이 없으면 촬영용 임시 파일로 빌드하고 지웁니다.
 - fastlane 폴더의 이미지만 덮어쓰고 텍스트 메타데이터는 그대로 둡니다.
 - 테스트 경로와 동시 촬영 여부는 `assets-config.json`의 `capture`에서 바꿉니다(`test`, `parallel`).
+- Flutter가 아닌 앱은 `capture.command`에 촬영 스크립트를 적습니다. 기기 목록과 언어 목록을 쉼표로 이어 두 인자로 넘깁니다.
+- 언어별 설정: `screensFrom`은 다른 언어의 화면을 빌려 쓰고(촬영하지 않음), `featureTitle`은 피처 그래픽 제목을 따로 정합니다.
 
 ## 📸 스크린샷 및 자산 규칙
 

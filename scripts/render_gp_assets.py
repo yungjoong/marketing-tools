@@ -123,12 +123,14 @@ def render_all(project_root_str: str, only_screens=None, only_langs=None, only_d
         if not lang.get("screens") or (only_langs and lang_code not in only_langs):
             continue
         lang_dir = extracted_root / lang_code
+        # A store language the app doesn't have can reuse another language's shots.
+        shot_lang = lang.get("screensFrom", lang_code)
 
         # 1. Feature Graphic (1024x500)
         if only_set is None:
-            first_ss = f"/store-assets/screenshots/phone/phone_{lang_code}_{first_num}_{first_suffix}.png"
+            first_ss = f"/store-assets/screenshots/phone/phone_{shot_lang}_{first_num}_{first_suffix}.png"
             fg_params = urllib.parse.urlencode({
-                "title": lang["title"],
+                "title": lang.get("featureTitle", lang["title"]),
                 "subtitle": lang.get("featureSubtitle", lang.get("shortDescription", "")),
                 "lang": lang_code,
                 "icon": icon_url,
@@ -150,7 +152,7 @@ def render_all(project_root_str: str, only_screens=None, only_langs=None, only_d
                 if only_set is not None and num not in only_set:
                     continue
                 suffix = suffixes[num]
-                img_path = f"/store-assets/screenshots/{dev_id}/{dev_id}_{lang_code}_{num}_{suffix}.png"
+                img_path = f"/store-assets/screenshots/{dev_id}/{dev_id}_{shot_lang}_{num}_{suffix}.png"
                 ss_query = {
                     "title": headline,
                     "img": img_path,

@@ -73,6 +73,21 @@ python scripts/analyze_play_store_stats.py --root .
 
 ---
 
+### 6. 스토어 스크린샷 한 번에 만들기 (Flutter, WSL)
+앱 루트에서 실행합니다. 언어별 APK 빌드, 에뮬레이터 촬영, 캡션 프레임, fastlane 이미지 폴더 정리까지 한 번에 합니다.
+
+```bash
+python3 tools/marketing-tools/scripts/store_screenshots.py
+python3 tools/marketing-tools/scripts/store_screenshots.py --devices phone --langs ko-KR
+python3 tools/marketing-tools/scripts/store_screenshots.py --skip-capture   # 프레임만 다시
+```
+
+- WSL에서만 동작합니다. Flutter, JDK 17, Android SDK(cmdline-tools 포함), KVM, Windows Chrome이 필요합니다.
+- 에뮬레이터 `store_phone`, `store_tablet7`, `store_tablet10`은 없으면 만들고, 읽기 전용으로 빈 포트에 띄웠다가 끝나면 끕니다.
+- `android/app/google-services.json`이 없으면 촬영용 임시 파일로 빌드하고 지웁니다.
+- fastlane 폴더의 이미지만 덮어쓰고 텍스트 메타데이터는 그대로 둡니다.
+- 테스트 경로와 동시 촬영 여부는 `assets-config.json`의 `capture`에서 바꿉니다(`test`, `parallel`).
+
 ## 📸 스크린샷 및 자산 규칙
 
 ### 시나리오(Scenarios) 설정

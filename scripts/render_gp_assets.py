@@ -80,7 +80,7 @@ def capture(chrome_path: str, url: str, out_path: Path, width: int, height: int,
     print(f"Captured {out_path.relative_to(project_root)} ({width}x{height})")
 
 
-def render_all(project_root_str: str, only_screens=None, only_langs=None):
+def render_all(project_root_str: str, only_screens=None, only_langs=None, only_devices=None):
     global WSL_PROFILE
     project_root = Path(project_root_str).resolve()
     os.chdir(project_root)
@@ -141,6 +141,8 @@ def render_all(project_root_str: str, only_screens=None, only_langs=None):
         # 2. Device Screenshots
         for dev in devices:
             dev_id = dev["id"]
+            if only_devices and dev_id not in only_devices:
+                continue
             for idx, headline in enumerate(lang["screens"], start=1):
                 num = f"{idx:02d}"
                 if num not in suffixes:
@@ -178,8 +180,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", default=".", help="Project root directory")
     parser.add_argument("--screens", help="Comma-separated screen numbers to render (e.g. 02 or 01,02). Default renders all.")
+    parser.add_argument("--devices", help="Comma-separated devices to render (phone,tablet7,tablet10). Default renders all.")
     parser.add_argument("--langs", help="Comma-separated language codes to render (e.g. ko-KR,ja-JP). Default renders all.")
     args = parser.parse_args()
     only_screens = [s.strip().zfill(2) for s in args.screens.split(",") if s.strip()] if args.screens else None
     only_langs = args.langs.split(",") if args.langs else None
-    render_all(args.root, only_screens=only_screens, only_langs=only_langs)
+    only_devices = args.devices.split(",") if args.devices else None
+    render_all(args.root, only_screens=only_screens, only_langs=only_langs, only_devices=only_devices)
